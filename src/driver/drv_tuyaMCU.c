@@ -43,6 +43,8 @@ https://developer.tuya.com/en/docs/iot/tuyacloudlowpoweruniversalserialaccesspro
 #define TUYA_CMD_SET_RSSI      0x24
 #define TUYA_CMD_NETWORK_STATUS 0x2B
 #define TUYA_CMD_REPORT_STATUS_RECORD_TYPE		0x34 
+#define TUYA_CMD_EXTENDED_STATE 0x70
+
 
 #define TUYA_V0_CMD_PRODUCTINFORMATION      0x01
 #define TUYA_V0_CMD_NETWEORKSTATUS          0x02
@@ -2215,6 +2217,13 @@ void TuyaMCU_ProcessIncoming(const byte* data, int len) {
 		if (version == 3) {
 			addLogAdv(LOG_INFO, LOG_FEATURE_TUYAMCU, "ProcessIncoming: (test for S09 calendar/IR device) received TUYA_CMD_NETWORK_STATUS 0x2B ");
 			TuyaMCU_SendNetworkStatus();
+		}
+		break;
+	case TUYA_CMD_EXTENDED_STATE:
+		{
+			byte resp[1] = { 0x00 };
+			addLogAdv(LOG_INFO, LOG_FEATURE_TUYAMCU, "ProcessIncoming: received cmd 0x70, sending ACK");
+			TuyaMCU_SendCommandWithData(TUYA_CMD_EXTENDED_STATE, resp, 1);
 		}
 		break;
 	default:
