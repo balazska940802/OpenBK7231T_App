@@ -257,10 +257,11 @@ static byte g_hello[] = { 0x55, 0xAA, 0x00, 0x01, 0x00, 0x00, 0x00 };
 static bool g_tuyaMCU_batteryPoweredMode = false;
 
 typedef struct tuyaMCUPacket_s {
-	byte *data;
-	int size;
-	int allocated;
-	struct tuyaMCUPacket_s *next;
+    byte *data;
+    int size;
+    int allocated;
+    byte version; // Tuya protocol version
+    struct tuyaMCUPacket_s *next;
 } tuyaMCUPacket_t;
 
 tuyaMCUPacket_t *tm_emptyPackets = 0;
@@ -308,7 +309,7 @@ bool TUYAMCU_SendFromQueue() {
 
 	UART_SendByte(0x55);
 	UART_SendByte(0xAA);
-	UART_SendByte(0x00);
+	UART_SendByte(toUse->version);
 	for (int i = 0; i < toUse->size; i++) {
 		UART_SendByte(toUse->data[i]);
 	}
@@ -453,39 +454,57 @@ int UART_TryToGetNextTuyaPacket(byte* out, int maxSize) {
 
 
 // append header, len, everything, checksum
-void TuyaMCU_SendCommandWithData(byte cmdType, byte* data, int payload_len) {
-	int i;
-	
-	byte check_sum = (0xFF + cmdType + (payload_len >> 8) + (payload_len & 0xFF));
 
-	//UART_InitUART(g_baudRate, 0, false);
-	if (CFG_HasFlag(OBK_FLAG_TUYAMCU_USE_QUEUE)) {
-		tuyaMCUPacket_t *p = TUYAMCU_AddToQueue(payload_len + 4);
-		p->data[0] = cmdType;
-		p->data[1] = payload_len >> 8;
-		p->data[2] = payload_len & 0xFF;
-		memcpy(p->data + 3, data, payload_len);
-		for (i = 0; i < payload_len; i++) {
-			byte b = data[i];
-			check_sum += b;
-		}
-		p->data[3+payload_len] = check_sum;
-	}
-	else {
-		UART_SendByte(0x55);
-		UART_SendByte(0xAA);
-		UART_SendByte(0x00);         // version 00
-		UART_SendByte(cmdType);         // version 00
-		UART_SendByte(payload_len >> 8);      // following data length (Hi)
-		UART_SendByte(payload_len & 0xFF);    // following data length (Lo)
-		for (i = 0; i < payload_len; i++) {
-			byte b = data[i];
-			check_sum += b;
-			UART_SendByte(b);
-		}
-		UART_SendByte(check_sum);
-	}
+void TuyaMCU_SendCommandWithDataVersion(byte version, byte cmdType, byte* data, int payload_len) {
+    int i;
+
+    byte check_sum = (byte)(0xFF + version + cmdType +
+        (payload_len >> 8) + (payload_len & 0xFF));
+
+    addLogAdv(LOG_DEBUG, LOG_FEATURE_TUYAMCU,
+        "TX: version=%02X cmd=%02X len=%i",
+        version, cmdType, payload_len);
+
+    if (CFG_HasFlag(OBK_FLAG_TUYAMCU_USE_QUEUE)) {
+        tuyaMCUPacket_t *p = TUYAMCU_AddToQueue(payload_len + 4);
+
+        p->version = version;
+        p->data[0] = cmdType;
+        p->data[1] = payload_len >> 8;
+        p->data[2] = payload_len & 0xFF;
+
+        if (payload_len > 0 && data != NULL) {
+            memcpy(p->data + 3, data, payload_len);
+        }
+
+        for (i = 0; i < payload_len; i++) {
+            check_sum += data[i];
+        }
+
+        p->data[3 + payload_len] = check_sum;
+    }
+    else {
+        UART_SendByte(0x55);
+        UART_SendByte(0xAA);
+        UART_SendByte(version);
+        UART_SendByte(cmdType);
+        UART_SendByte(payload_len >> 8);
+        UART_SendByte(payload_len & 0xFF);
+
+        for (i = 0; i < payload_len; i++) {
+            check_sum += data[i];
+            UART_SendByte(data[i]);
+        }
+
+        UART_SendByte(check_sum);
+    }
 }
+
+// Backward-compatible default: Tuya protocol version 0
+void TuyaMCU_SendCommandWithData(byte cmdType, byte* data, int payload_len) {
+    TuyaMCU_SendCommandWithDataVersion(0x00, cmdType, data, payload_len);
+}
+
 int TuyaMCU_AppendStateInternal(byte *buffer, int bufferMax, int currentLen, uint8_t id, int8_t type, void* value, int dataLen) {
 	if (currentLen + 4 + dataLen >= bufferMax) {
 		addLogAdv(LOG_ERROR, LOG_FEATURE_TUYAMCU, "Tuya buff overflow");
@@ -2222,16 +2241,22 @@ void TuyaMCU_ProcessIncoming(const byte* data, int len) {
 			TuyaMCU_SendNetworkStatus();
 		}
 		break;
-	case TUYA_CMD_EXTENDED_STATE:
+		case TUYA_CMD_EXTENDED_STATE:
 		{
-			byte resp[1] = { 0x00 };
-			addLogAdv(LOG_INFO, LOG_FEATURE_TUYAMCU, "ProcessIncoming: received cmd 0x70, sending ACK + QueryState");
-			TuyaMCU_SendCommandWithData(TUYA_CMD_EXTENDED_STATE, resp, 1);
-			TuyaMCU_SendCommandWithData(0x08, NULL, 0);
+		    byte resp[1] = { 0x00 };
+		
+		    addLogAdv(LOG_INFO, LOG_FEATURE_TUYAMCU,
+		        "ProcessIncoming: received cmd 0x70, replying with version %02X",
+		        version);
+		
+		    // ACK using the same protocol version as the incoming packet
+		    TuyaMCU_SendCommandWithDataVersion(
+		        version, TUYA_CMD_EXTENDED_STATE, resp, 1);
+		
+		    // Query state using the same protocol version
+		    TuyaMCU_SendCommandWithDataVersion(
+		        version, TUYA_CMD_QUERY_STATE, NULL, 0);
 		}
-		break;
-	default:
-		addLogAdv(LOG_INFO, LOG_FEATURE_TUYAMCU, "ProcessIncoming: unhandled type %i", cmd);
 		break;
 	}
 	EventHandlers_FireEvent(CMD_EVENT_TUYAMCU_PARSED, cmd);
