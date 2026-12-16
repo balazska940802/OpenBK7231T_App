@@ -12,6 +12,7 @@ https://developer.tuya.com/en/docs/iot/tuyacloudlowpoweruniversalserialaccesspro
 */
 
 
+
 #include "../new_common.h"
 #include "../new_pins.h"
 #include "../new_cfg.h"
