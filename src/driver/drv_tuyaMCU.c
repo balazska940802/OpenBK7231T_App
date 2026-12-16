@@ -2222,7 +2222,7 @@ void TuyaMCU_ProcessIncoming(const byte* data, int len) {
 		break;
 	case TUYA_CMD_EXTENDED_STATE:
 		{
-			byte resp[1] = { 0x00 };
+			byte resp[1] = { 0x01 };
 			addLogAdv(LOG_INFO, LOG_FEATURE_TUYAMCU, "ProcessIncoming: received cmd 0x70, sending ACK");
 			TuyaMCU_SendCommandWithData(TUYA_CMD_EXTENDED_STATE, resp, 1);
 		}
