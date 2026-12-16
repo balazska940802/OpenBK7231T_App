@@ -235,10 +235,6 @@ jobs:
     name: Build IDF
     needs: refs
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
           
     steps:
       - name: Source checkout
