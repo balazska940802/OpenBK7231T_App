@@ -153,6 +153,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+      platform: [OpenBK7236]
         include:
 
           - platform: OpenBK7236
