@@ -44,7 +44,7 @@ https://developer.tuya.com/en/docs/iot/tuyacloudlowpoweruniversalserialaccesspro
 #define TUYA_CMD_SET_RSSI      0x24
 #define TUYA_CMD_NETWORK_STATUS 0x2B
 #define TUYA_CMD_REPORT_STATUS_RECORD_TYPE		0x34 
-#define TUYA_CMD_EXTENDED_STATE 0x71
+#define TUYA_CMD_EXTENDED_STATE 0x70
 
 
 #define TUYA_V0_CMD_PRODUCTINFORMATION      0x01
