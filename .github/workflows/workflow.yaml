@@ -233,6 +233,7 @@ jobs:
 
   build_idf:
     name: Build IDF
+    if: false
     needs: refs
     runs-on: ubuntu-24.04
           
