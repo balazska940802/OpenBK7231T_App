@@ -2104,6 +2104,7 @@ void TuyaMCU_ProcessIncoming(const byte* data, int len) {
 		}
 		else {
 			wifi_state_valid = true;
+			TuyaMCU_SendCommandWithData(0x08, NULL, 0);
 		}
 		break;
 	case TUYA_CMD_WIFI_SELECT:
